@@ -14,6 +14,7 @@ Tasks marked done or deleted in the CRM -> event gets removed from the calendar
 import os
 import json
 import hashlib
+from datetime import datetime, timedelta
 
 import firebase_admin
 from firebase_admin import credentials, firestore
@@ -65,15 +66,11 @@ def build_event_body(task, lead):
     description = "\n".join(description_lines)
 
     if task.get("time"):
-        start = {"dateTime": f"{task['date']}T{task['time']}:00", "timeZone": "America/New_York"}
-        end_hour_min = task["time"]
-        # default 30-minute block
-        h, m = map(int, end_hour_min.split(":"))
-        m += 30
-        if m >= 60:
-            h += 1
-            m -= 60
-        end = {"dateTime": f"{task['date']}T{h:02d}:{m:02d}:00", "timeZone": "America/New_York"}
+        # default 30-minute block (datetime arithmetic handles crossing midnight)
+        start_dt = datetime.strptime(f"{task['date']} {task['time']}", "%Y-%m-%d %H:%M")
+        end_dt = start_dt + timedelta(minutes=30)
+        start = {"dateTime": start_dt.strftime("%Y-%m-%dT%H:%M:00"), "timeZone": "America/New_York"}
+        end = {"dateTime": end_dt.strftime("%Y-%m-%dT%H:%M:00"), "timeZone": "America/New_York"}
     else:
         start = {"date": task["date"]}
         end = {"date": task["date"]}
